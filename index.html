@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Supervisor Allocation System</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  /* Light theme — chosen so admin & supervisors can easily scan menu items and student rows */
+  --bg:#eef3fb;          /* main page bg: soft cool blue */
+  --bg2:#ffffff;         /* cards / navbar */
+  --bg3:#f1f5fb;         /* inputs / table headers */
+  --bg-stripe:#f7faff;   /* alternating table row */
+  --bg-hover:#e3edff;    /* row + sidebar hover */
+  --sidebar-bg:#1d3557;  /* dark sidebar so menu items pop */
+  --sidebar-text:#cfd8e6;
+  --sidebar-text-active:#ffffff;
+  --sidebar-hover:#264a78;
+  --sidebar-active:#2e5fa8;
+  --border:#d6dee9;
+  --border2:#b8c4d6;
+  --accent:#2563eb;      /* primary brand blue */
+  --accent2:#7c3aed;     /* secondary purple */
+  --green:#16a34a;--amber:#d97706;--red:#dc2626;
+  --text:#0f172a;        /* near-black for strong readability */
+  --text2:#475569;       /* secondary */
+  --text3:#94a3b8;       /* muted */
+  --r:10px;--rlg:16px;--font:'Inter',system-ui,sans-serif
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+h2{font-size:1.2rem;font-weight:600}
+h3{font-size:1rem;font-weight:600}
+
+.page{display:none!important}.page.active{display:block!important}
+#page-login.active{display:flex!important}
+#page-admin.active{display:block!important}
+
+/* Navbar */
+.navbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+.navbar-brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1rem}
+.logo-dot{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.navbar-right{display:flex;align-items:center;gap:10px}
+.nav-badge{background:#eff6ff;border:1px solid #bfdbfe;border-radius:20px;padding:3px 11px;font-size:11px;color:#1d4ed8;font-weight:500}
+.avatar{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--r);border:1px solid var(--border2);background:var(--bg2);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap;font-family:var(--font);box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.btn:hover{background:var(--bg-hover);border-color:var(--accent)}.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#1e4fd8;border-color:#1e4fd8}
+.btn-danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn-danger:hover{background:#b91c1c;border-color:#b91c1c}
+.btn-sm{padding:4px 10px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+
+/* Cards */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+
+/* Forms */
+.form-group{margin-bottom:14px}
+label{display:block;font-size:11px;color:var(--text2);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+input[type=text],input[type=email],input[type=password],input[type=url],input[type=number],select,textarea{width:100%;background:#ffffff;border:1px solid var(--border2);border-radius:var(--r);color:var(--text);padding:8px 12px;font-size:13px;font-family:var(--font);transition:border-color .15s,box-shadow .15s;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+select option{background:var(--bg2);color:var(--text)}
+textarea{resize:vertical;min-height:70px}
+
+/* Badges — high-contrast pill colours so status is easy to scan */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap;border:1px solid transparent}
+.badge-green{background:#dcfce7;color:#15803d;border-color:#86efac}
+.badge-amber{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.badge-red{background:#fee2e2;color:#b91c1c;border-color:#fca5a5}
+.badge-blue{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd}
+.badge-purple{background:#ede9fe;color:#6d28d9;border-color:#c4b5fd}
+.badge-gray{background:#e2e8f0;color:#475569;border-color:#cbd5e1}
+
+/* Table — zebra striping + strong hover so admin/supervisors can easily track students */
+.tw{overflow-x:auto;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);box-shadow:0 1px 3px rgba(15,23,42,.05)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:11px 12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text);background:#dbe6f5;border-bottom:2px solid var(--accent);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text)}
+tbody tr:nth-child(even) td{background:var(--bg-stripe)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:var(--bg-hover) !important;cursor:default}
+
+/* Alerts */
+.alert{padding:10px 14px;border-radius:var(--r);font-size:13px;margin-bottom:12px;font-weight:500}
+.alert-warning{background:#fef3c7;border:1px solid #fcd34d;color:#92400e}
+.alert-success{background:#dcfce7;border:1px solid #86efac;color:#15803d}
+.alert-danger{background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c}
+.alert-info{background:#dbeafe;border:1px solid #93c5fd;color:#1d4ed8}
+
+/* Login */
+#page-login{min-height:100vh;
+  background:radial-gradient(ellipse at 20% 50%,rgba(37,99,235,.10) 0%,transparent 60%),
+             radial-gradient(ellipse at 80% 20%,rgba(124,58,237,.08) 0%,transparent 60%),var(--bg);
+  align-items:center;justify-content:center}
+.login-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);padding:36px 32px;width:380px;max-width:95vw;box-shadow:0 8px 40px rgba(15,23,42,.12)}
+.login-icon{width:56px;height:56px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto 14px}
+
+/* Stats */
+.stats-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.stat-val{font-size:1.7rem;font-weight:700;line-height:1;margin-bottom:4px;color:var(--text)}
+.stat-lbl{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.05em}
+.progress-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .4s}
+
+/* Toolbar */
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.spacer{flex:1}
+.search-wrap{position:relative}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none}
+.search-input{background:#ffffff;border:1px solid var(--border2);border-radius:var(--r);padding:7px 12px 7px 32px;color:var(--text);font-size:13px;outline:none;width:240px;font-family:var(--font)}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+
+/* Supervisor selects in table */
+.sup-select{background:#ffffff;border:1px solid var(--border2);border-radius:7px;padding:5px 8px;color:var(--text);font-size:12px;min-width:160px;font-family:var(--font);cursor:pointer}
+.sup-select:disabled{opacity:.5;cursor:not-allowed}
+
+/* Export bar */
+.export-bar{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.export-group{display:flex;flex-direction:column;gap:6px}
+
+/* Preference chip */
+.pref-warn{display:inline-flex;align-items:center;gap:4px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:2px 7px;font-size:11px;color:#92400e;font-weight:500}
+
+/* Toast */
+#toast-container{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:12px 16px;font-size:13px;color:var(--text);box-shadow:0 8px 24px rgba(15,23,42,.15);min-width:240px;animation:slideIn .2s ease}
+.toast.success{border-left:3px solid var(--green)}.toast.error{border-left:3px solid var(--red)}
+.toast.info{border-left:3px solid var(--accent)}.toast.warning{border-left:3px solid var(--amber)}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* Spinner */
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Loading */
+#loading-overlay{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9998;flex-direction:column;gap:12px}
+#loading-overlay.hidden{display:none}
+
+/* Admin layout — dark sidebar contrasts the light content area so menu items pop */
+.layout-sidebar{display:flex;min-height:calc(100vh - 56px)}
+.sidebar{width:230px;background:var(--sidebar-bg);border-right:1px solid var(--border);padding:14px 0;flex-shrink:0;box-shadow:2px 0 4px rgba(15,23,42,.06)}
+.sidebar-item{display:flex;align-items:center;gap:10px;padding:11px 20px;color:var(--sidebar-text);font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;border-left:4px solid transparent}
+.sidebar-item:hover{color:var(--sidebar-text-active);background:var(--sidebar-hover)}
+.sidebar-item.active{color:var(--sidebar-text-active);border-left-color:#fbbf24;background:var(--sidebar-active);font-weight:600}
+.sidebar-section{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#94a3b8;padding:14px 20px 6px;font-weight:700}
+.main-content{flex:1;padding:24px;overflow:auto;background:var(--bg)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+
+/* Campus pills */
+.campus-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.campus-pill{padding:5px 14px;border-radius:20px;border:1px solid var(--border2);background:var(--bg2);font-size:12px;color:var(--text);cursor:pointer;transition:all .15s;font-family:var(--font);font-weight:500}
+.campus-pill:hover{background:var(--bg-hover);border-color:var(--accent)}
+.campus-pill.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Drop zone */
+.drop-zone{border:2px dashed var(--border2);border-radius:var(--r);padding:28px;text-align:center;cursor:pointer;transition:all .15s;color:var(--text2);background:var(--bg2)}
+.drop-zone:hover,.drop-zone.dragging{border-color:var(--accent);background:#eff6ff;color:var(--text)}
+
+/* Proposal cell – full title, no truncation */
+.pc{max-width:300px;white-space:normal;word-break:break-word;line-height:1.4}
+
+/* Campus picker card */
+.campus-pick-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--rlg);padding:20px 16px;cursor:pointer;transition:all .18s;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.campus-pick-card:hover{border-color:var(--accent);background:#eff6ff;transform:translateY(-2px);box-shadow:0 4px 12px rgba(37,99,235,.15)}
+.campus-pick-card .cp-icon{font-size:28px;margin-bottom:8px}
+.campus-pick-card .cp-name{font-weight:600;font-size:14px}
+.campus-pick-card .cp-sub{font-size:11px;color:var(--text2);margin-top:3px}
+
+/* Summary inline expand */
+.summary-snippet{font-size:12px;color:var(--text2);line-height:1.5;margin-top:4px}
+.read-more-btn{background:none;border:none;color:var(--accent);font-size:11px;cursor:pointer;padding:0;font-family:var(--font)}
+.read-more-btn:hover{text-decoration:underline}
+.summary-btn{background:#eff6ff;border:1px solid #bfdbfe;border-radius:5px;padding:2px 8px;font-size:11px;color:var(--accent);cursor:pointer;white-space:nowrap;font-family:var(--font);font-weight:500}
+.summary-btn:hover{background:#dbeafe}
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--rlg);padding:28px 28px 22px;max-width:560px;width:100%;box-shadow:0 8px 48px rgba(15,23,42,.25);position:relative}
+.modal-title{font-size:1rem;font-weight:600;margin-bottom:12px;line-height:1.4}
+.modal-summary{font-size:13px;line-height:1.7;color:var(--text);white-space:pre-wrap;max-height:60vh;overflow-y:auto}
+.modal-close{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;line-height:1}
+.modal-close:hover{color:var(--text)}
+
+/* Util */
+.hidden{display:none!important}
+.mt-8{margin-top:8px}.mt-16{margin-top:16px}.mb-8{margin-bottom:8px}.mb-16{margin-bottom:16px}
+.flex{display:flex}.items-center{align-items:center}.justify-between{justify-content:space-between}
+.gap-8{gap:8px}.gap-12{gap:12px}
+.text-muted{color:var(--text2)}.text-sm{font-size:12px}.text-xs{font-size:11px}.fw-600{font-weight:600}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.container{max-width:1500px;margin:0 auto;padding:20px}
+
+@media(max-width:768px){.sidebar{display:none}.stats-strip{grid-template-columns:1fr 1fr}.g2,.g3{grid-template-columns:1fr}.search-input{width:100%}}
+</style>
+</head>
+<body>
+
+<!-- Summary modal -->
+<div id="summary-modal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-close-btn">✕</button>
+    <div class="modal-title" id="modal-proposal-title"></div>
+    <div class="modal-summary" id="modal-summary-body"></div>
+  </div>
+</div>
+
+<div id="loading-overlay">
+  <div class="spinner" style="width:36px;height:36px;border-width:3px"></div>
+  <div style="color:var(--text2);font-size:13px;margin-top:8px">Connecting…</div>
+</div>
+<div id="toast-container"></div>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div id="page-login" class="page">
+  <div class="login-box">
+    <div style="text-align:center;margin-bottom:24px">
+      <div class="login-icon">🎓</div>
+      <h2 style="margin-bottom:4px">Supervisor Allocation</h2>
+      <p style="color:var(--text2);font-size:13px">Sign in with your university account</p>
+    </div>
+    <div id="login-error" class="alert alert-danger hidden"></div>
+    <div class="form-group">
+      <label>Email Address</label>
+      <input type="email" id="login-email" placeholder="your@email.com" autocomplete="email"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"/>
+    </div>
+    <button class="btn btn-primary" id="login-btn" style="width:100%;justify-content:center;padding:11px;margin-top:4px">
+      Sign In
+    </button>
+    <p style="text-align:center;margin-top:16px;font-size:12px;color:var(--text2)">Contact your administrator for account access</p>
+  </div>
+</div>
+
+<!-- ═══════════════ SUPERVISOR PAGE ═══════════════ -->
+<div id="page-supervisor" class="page">
+  <nav class="navbar">
+    <div class="navbar-brand"><div class="logo-dot">🎓</div>Supervisor Allocation</div>
+    <div class="navbar-right">
+      <span id="sup-campus-badge" class="nav-badge">—</span>
+      <span id="alloc-mode-badge" class="badge badge-amber">—</span>
+      <div class="flex items-center gap-8">
+        <div id="sup-avatar" class="avatar">?</div>
+        <span id="sup-name-display" style="font-size:13px;color:var(--text2)">—</span>
+      </div>
+      <button class="btn btn-sm hidden" id="back-to-admin-btn" style="background:#eff6ff;border-color:var(--accent);color:var(--accent)">🔙 Admin Panel</button>
+      <button class="btn btn-sm" id="logout-btn-sup">Sign Out</button>
+    </div>
+  </nav>
+  <div class="container">
+    <!-- Campus picker (shown first for principal supervisors) -->
+    <div id="sv-campus-picker" class="hidden" style="min-height:60vh;display:flex;align-items:center;justify-content:center">
+      <div style="text-align:center;max-width:540px;width:100%">
+        <div style="font-size:48px;margin-bottom:12px">🏫</div>
+        <h2 style="margin-bottom:8px">Select Your Campus</h2>
+        <p style="color:var(--text2);font-size:13px;margin-bottom:28px">Choose the campus you are supervising to view its students.</p>
+        <div id="sv-campus-picker-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px"></div>
+      </div>
+    </div>
+
+    <!-- Main student view (hidden until campus chosen) -->
+    <div id="sv-main-view" class="hidden">
+      <div class="stats-strip">
+        <div class="stat-card"><div class="stat-val" id="stat-total">—</div><div class="stat-lbl">Total Students</div></div>
+        <div class="stat-card"><div class="stat-val" style="color:var(--green)" id="stat-alloc">—</div><div class="stat-lbl">Allocated</div></div>
+        <div class="stat-card"><div class="stat-val" style="color:var(--amber)" id="stat-pending">—</div><div class="stat-lbl">Pending</div></div>
+        <div class="stat-card">
+          <div class="stat-val" style="color:var(--accent)" id="stat-pct">0%</div>
+          <div class="stat-lbl">Completion</div>
+          <div class="progress-bar"><div class="progress-fill" id="alloc-progress" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="toolbar" style="margin-bottom:12px">
+        <div id="sv-campus-pills" class="campus-pills" style="margin:0"></div>
+        <div class="spacer"></div>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="sv-search" class="search-input" placeholder="Search students, IDs or proposals…"/>
+        </div>
+        <span style="font-size:12px;color:var(--text2)">🔴 Live</span>
+      </div>
+      <div class="alert alert-info mb-16" id="sv-info-banner">
+        ℹ️ Select your name in the <strong>Principal Supervisor</strong> column to claim a student. Principal supervisors can only be assigned to students of their own campus.
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="tw">
+          <table>
+            <thead><tr>
+              <th style="width:36px">#</th>
+              <th style="min-width:150px">Student</th>
+              <th style="min-width:230px">Proposal Title</th>
+              <th style="width:95px">Status</th>
+              <th style="min-width:180px">Principal Supervisor</th>
+              <th style="min-width:160px">Co-Supervisor</th>
+              <th style="min-width:130px">Student Preference</th>
+              <th style="min-width:160px">Comments</th>
+              <th style="min-width:110px">Summary / Link</th>
+            </tr></thead>
+            <tbody id="students-tbody">
+              <tr><td colspan="9" style="text-align:center;padding:48px;color:var(--text2)">
+                <div class="spinner"></div><br><span style="display:block;margin-top:8px">Loading students…</span>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p style="margin-top:10px;font-size:11px;color:var(--text3);text-align:center">⭐ = Student's preferred supervisor &nbsp;·&nbsp; ⚠ = Campus mismatch</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ ADMIN PAGE ═══════════════ -->
+<div id="page-admin" class="page">
+  <nav class="navbar">
+    <div class="navbar-brand"><div class="logo-dot">🎓</div>Admin Panel</div>
+    <div class="navbar-right">
+      <div class="flex items-center gap-8">
+        <div id="admin-avatar" class="avatar">A</div>
+        <span id="admin-name-display" style="font-size:13px;color:var(--text2)">Admin</span>
+      </div>
+      <button class="btn btn-sm" id="goto-sv-btn">👁 Supervisor View</button>
+      <button class="btn btn-sm" id="logout-btn-admin">Sign Out</button>
+    </div>
+  </nav>
+  <div class="layout-sidebar">
+    <aside class="sidebar">
+      <div class="sidebar-section">Management</div>
+      <div class="sidebar-item active" data-tab="tab-campuses">🏫 Campuses</div>
+      <div class="sidebar-item" data-tab="tab-supervisors">👨‍🏫 Supervisors</div>
+      <div class="sidebar-item" data-tab="tab-students">🎓 Students</div>
+      <div class="sidebar-section" style="margin-top:8px">System</div>
+      <div class="sidebar-item" data-tab="tab-allocations">📋 Allocations</div>
+      <div class="sidebar-item" data-tab="tab-settings">⚙️ Settings</div>
+    </aside>
+    <main class="main-content">
+
+      <!-- CAMPUSES -->
+      <div id="tab-campuses" class="tab-panel active">
+        <h2 class="mb-16">🏫 Campus Management</h2>
+        <div class="card mb-16">
+          <div class="card-header"><h3 id="campus-form-title">Add Campus</h3></div>
+          <div class="g2">
+            <div class="form-group"><label>Campus Name</label><input type="text" id="campus-name" placeholder="e.g. Sydney Campus"/></div>
+            <div class="form-group"><label>Location</label><input type="text" id="campus-loc" placeholder="e.g. Sydney, NSW"/></div>
+            <div class="form-group"><label>Semester / Intake</label><input type="text" id="campus-semester" placeholder="e.g. Semester 1 2025"/></div>
+            <div class="form-group"><label>Academic Year</label><input type="text" id="campus-year" placeholder="e.g. 2025"/></div>
+          </div>
+          <input type="hidden" id="campus-edit-id"/>
+          <div class="flex gap-8">
+            <button class="btn btn-primary" id="campus-save-btn">Add Campus</button>
+            <button class="btn hidden" id="campus-cancel-btn">Cancel</button>
+          </div>
+        </div>
+        <div class="card"><div class="card-header"><h3>All Campuses</h3></div><div id="campuses-list"><div class="text-muted text-sm">Loading…</div></div></div>
+      </div>
+
+      <!-- SUPERVISORS -->
+      <div id="tab-supervisors" class="tab-panel">
+        <h2 class="mb-16">👨‍🏫 Supervisor Management</h2>
+        <div class="card mb-16">
+          <div class="card-header"><h3 id="sup-form-title">Add Supervisor</h3></div>
+          <div class="g2">
+            <div class="form-group"><label>Full Name</label><input type="text" id="sup-name" placeholder="Dr. Jane Smith"/></div>
+            <div class="form-group"><label>Email Address</label><input type="email" id="sup-email" placeholder="jane@university.edu"/></div>
+            <div class="form-group"><label>Password <span id="sup-pass-note" style="text-transform:none;font-weight:400;color:var(--text3)">(required for new)</span></label><input type="password" id="sup-password" placeholder="Min. 6 characters"/></div>
+            <div class="form-group"><label>Campus</label><select id="sup-campus"><option value="">— Select Campus —</option></select></div>
+            <div class="form-group"><label>Supervisor Type</label>
+              <select id="sup-type">
+                <option value="both">Both (Principal & Co-Supervisor)</option>
+                <option value="principal">Principal Supervisor Only</option>
+                <option value="co">Co-Supervisor Only</option>
+              </select>
+            </div>
+          </div>
+          <input type="hidden" id="sup-edit-id"/>
+          <div class="flex gap-8 mt-8">
+            <button class="btn btn-primary" id="sup-save-btn">Add Supervisor</button>
+            <button class="btn hidden" id="sup-cancel-btn">Cancel</button>
+          </div>
+          <p class="text-xs text-muted mt-8">Creating a supervisor also creates their Firebase login account.</p>
+        </div>
+        <div class="card"><div class="card-header"><h3>All Supervisors</h3></div><div id="supervisors-list"><div class="text-muted text-sm">Loading…</div></div></div>
+      </div>
+
+      <!-- STUDENTS -->
+      <div id="tab-students" class="tab-panel">
+        <h2 class="mb-16">🎓 Student Management</h2>
+        <div class="card mb-16">
+          <div class="card-header">
+            <h3 id="student-form-title">Add Student</h3>
+            <button class="btn btn-sm hidden" id="student-cancel-btn">Cancel Edit</button>
+          </div>
+          <div style="display:grid;grid-template-columns:70px 1fr 1fr 1fr;gap:12px">
+            <div class="form-group"><label>Sl. No</label><input type="number" id="s-slno" placeholder="#"/></div>
+            <div class="form-group"><label>Student Name</label><input type="text" id="s-name" placeholder="Full name"/></div>
+            <div class="form-group"><label>Student ID</label><input type="text" id="s-id" placeholder="cihe260061"/></div>
+            <div class="form-group"><label>Campus</label><select id="s-campus"><option value="">— Select Campus —</option></select></div>
+          </div>
+          <div class="form-group"><label>Proposal Title</label><textarea id="s-title" rows="2" placeholder="Full proposal title…"></textarea></div>
+          <div class="form-group"><label>Proposal Summary <span style="text-transform:none;font-weight:400;color:var(--text3)">(short abstract for supervisors)</span></label><textarea id="s-summary" rows="3" placeholder="Brief summary of the research proposal for supervisors to read before selecting this student…"></textarea></div>
+          <div class="g2">
+            <div class="form-group"><label>Proposal Link (Google Drive / OneDrive) <span style="text-transform:none;font-weight:400;color:var(--text3)">(optional)</span></label><input type="url" id="s-link" placeholder="https://drive.google.com/…"/></div>
+            <div class="form-group">
+              <label>Student's Supervisor Preference <span style="text-transform:none;font-weight:400;color:var(--text3)">(admin only)</span></label>
+              <select id="s-pref"><option value="">— No preference —</option></select>
+            </div>
+          </div>
+          <input type="hidden" id="s-edit-id"/>
+          <button class="btn btn-primary" id="student-save-btn">Add Student</button>
+        </div>
+        <div class="card mb-16">
+          <div class="card-header"><h3>📂 Bulk Import via CSV</h3></div>
+          <p class="text-sm text-muted mb-8">Columns: <code style="background:var(--bg3);padding:1px 6px;border-radius:4px;font-size:11px">SL. No, Student Name, ID, Proposal Title, Summary, Link, Student's Preferences, Campus</code></p>
+          <div id="csv-drop-zone" class="drop-zone"><div style="font-size:32px;margin-bottom:8px">📄</div><div class="fw-600">Drop CSV file here or click to browse</div></div>
+          <input type="file" id="csv-input" accept=".csv" style="display:none"/>
+          <div id="csv-preview" class="hidden mt-16"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>All Students</h3><div id="admin-campus-pills" class="campus-pills" style="margin:0"></div></div>
+          <div id="students-list"><div class="text-muted text-sm">Loading…</div></div>
+        </div>
+      </div>
+
+      <!-- ALLOCATIONS -->
+      <div id="tab-allocations" class="tab-panel">
+        <h2 class="mb-16">📋 Allocation Overview</h2>
+        <div class="stats-strip mb-16">
+          <div class="stat-card"><div class="stat-val" id="a-total">—</div><div class="stat-lbl">Total</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:var(--green)" id="a-alloc">—</div><div class="stat-lbl">Allocated</div></div>
+          <div class="stat-card"><div class="stat-val" style="color:var(--amber)" id="a-pending">—</div><div class="stat-lbl">Pending</div></div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="tw">
+            <table><thead><tr>
+              <th>#</th><th>Student</th><th>Campus</th><th>Proposal</th>
+              <th>Principal Supervisor</th><th>Co-Supervisor</th><th>Allocated At</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="alloc-tbody"><tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text2)">Click Allocations in the sidebar…</td></tr></tbody></table>
+          </div>
+        </div>
+        <div class="export-bar" style="margin-top:14px">
+          <div class="export-group">
+            <label>Export by Campus</label>
+            <div class="flex gap-8">
+              <select id="export-campus-select" style="min-width:180px"><option value="">— Select campus —</option></select>
+              <button class="btn btn-primary btn-sm" id="export-campus-btn">⬇ Export</button>
+            </div>
+          </div>
+          <div class="export-group">
+            <label>Export by Principal Supervisor</label>
+            <div class="flex gap-8">
+              <select id="export-sup-select" style="min-width:180px"><option value="">— Select supervisor —</option></select>
+              <button class="btn btn-primary btn-sm" id="export-sup-btn">⬇ Export</button>
+            </div>
+          </div>
+          <div class="export-group">
+            <label>Export Everything</label>
+            <button class="btn btn-sm" id="export-csv-btn">⬇ Export Full CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div id="tab-settings" class="tab-panel">
+        <h2 class="mb-16">⚙️ Settings</h2>
+        <div class="card" style="max-width:520px">
+          <div class="card-header"><h3>Allocation Mode</h3></div>
+          <div class="form-group">
+            <label>How supervisors claim students</label>
+            <select id="settings-mode">
+              <option value="fcfs">First-Come-First-Serve (one supervisor per student)</option>
+              <option value="multi">Multi-Supervisor (multiple can express interest)</option>
+            </select>
+            <p class="text-xs text-muted mt-8"><strong>FCFS:</strong> Once claimed, locked for others. Admin can always override.<br><strong>Multi:</strong> Multiple supervisors can select; admin finalises.</p>
+          </div>
+          <hr style="border-color:var(--border);margin:16px 0"/>
+          <div class="card-header" style="padding-top:0;border-bottom:none;margin-bottom:8px"><h3>Supervisor Limits</h3></div>
+          <p class="text-xs text-muted mb-16">Set the maximum number of students each supervisor can supervise per role.</p>
+          <div class="g2">
+            <div class="form-group">
+              <label>Max Students as Principal Supervisor</label>
+              <input type="number" id="settings-max-principal" min="1" max="50" placeholder="6"/>
+              <p class="text-xs text-muted mt-8">Default: 6 students per principal supervisor.</p>
+            </div>
+            <div class="form-group">
+              <label>Max Students as Co-Supervisor</label>
+              <input type="number" id="settings-max-co" min="1" max="50" placeholder="6"/>
+              <p class="text-xs text-muted mt-8">Default: 6 students per co-supervisor.</p>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="settings-save-btn">Save Settings</button>
+        </div>
+
+        <!-- Promote existing user to admin -->
+        <div class="card mt-16" style="max-width:480px">
+          <div class="card-header"><h3>👤 Promote User to Admin</h3></div>
+          <p class="text-sm text-muted mb-8">Paste the Firebase UID of any existing user to make them admin.</p>
+          <div class="form-group"><label>Firebase User UID</label><input type="text" id="promote-uid" placeholder="Paste UID from Firebase Console…"/></div>
+          <div class="form-group"><label>Display Name</label><input type="text" id="promote-name" placeholder="Dr. Admin Name"/></div>
+          <div class="form-group"><label>Email</label><input type="text" id="promote-email" placeholder="admin@email.com"/></div>
+          <button class="btn btn-primary" id="promote-btn">Make Admin</button>
+          <div id="promote-msg" class="hidden mt-8"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ═══════════════ SCRIPT ═══════════════ -->
+<script type="module">
+import { initializeApp }                              from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword,
+         signOut, onAuthStateChanged,
+         createUserWithEmailAndPassword }              from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc,
+         getDocs, getDoc, addDoc, setDoc,
+         updateDoc, deleteDoc, query, where,
+         orderBy, onSnapshot, serverTimestamp,
+         writeBatch }                                  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ── Firebase init ──────────────────────────────────────── */
+const app  = initializeApp({
+  apiKey:            "AIzaSyD7LjrFvp1jvq8LwDNhyra9MbJ3k59j_5k",
+  authDomain:        "mresbus.firebaseapp.com",
+  projectId:         "mresbus",
+  storageBucket:     "mresbus.firebasestorage.app",
+  messagingSenderId: "346993694461",
+  appId:             "1:346993694461:web:bb78c9623b1ac43ad35094",
+  measurementId:     "G-RM5QG9HM1W"
+});
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+/* ── State ──────────────────────────────────────────────── */
+let ME        = null;   // Firebase Auth user
+let PROFILE   = null;   // Firestore users doc
+let CAMPUSES  = [];
+let SUPS      = [];
+let STUDENTS  = [];
+let SETTINGS  = { allocationMode: 'fcfs', maxPrincipal: 6, maxCo: 6 };
+let svUnsub   = null;
+let svCampus  = 'all';
+
+/* ── Helpers ────────────────────────────────────────────── */
+const esc  = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const ini  = n => String(n||'').split(' ').map(w=>w[0]).filter(Boolean).slice(0,2).join('').toUpperCase();
+const el   = id => document.getElementById(id);
+const hide = id => el(id)?.classList.add('hidden');
+const show = id => el(id)?.classList.remove('hidden');
+const setTxt = (id,v) => { const e=el(id); if(e) e.textContent=v; };
+
+function fmtDate(ts){
+  if(!ts) return '—';
+  try{ const d=ts.toDate?ts.toDate():new Date(ts); return d.toLocaleDateString('en-AU',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch{ return '—'; }
+}
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const pg=el(id);
+  if(pg) pg.classList.add('active');
+  // Always ensure loading overlay is gone when showing a page
+  el('loading-overlay')?.classList.add('hidden');
+}
+
+function showErr(msg){
+  // Fallback: show error on black screen
+  el('loading-overlay').innerHTML=`<div style="color:var(--red);font-size:14px;max-width:500px;text-align:center;padding:20px">${msg}</div>`;
+  el('loading-overlay').classList.remove('hidden');
+}
+
+function toast(msg, type='info', ms=3500){
+  const c=el('toast-container'), t=document.createElement('div');
+  t.className=`toast ${type}`; t.textContent=msg; c.appendChild(t);
+  setTimeout(()=>{ t.style.cssText='opacity:0;transform:translateX(40px);transition:all .3s'; setTimeout(()=>t.remove(),300); }, ms);
+}
+
+function deb(fn,ms=260){ let t; return(...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; }
+
+// Summary modal
+el('modal-close-btn').addEventListener('click',()=>el('summary-modal').classList.add('hidden'));
+el('summary-modal').addEventListener('click',e=>{ if(e.target===el('summary-modal')) el('summary-modal').classList.add('hidden'); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') el('summary-modal').classList.add('hidden'); });
+
+function parseCSV(text){
+  const lines=text.trim().split('\n'); if(lines.length<2) return [];
+  const headers=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+  return lines.slice(1).map(line=>{
+    const cols=[]; let cur='',inQ=false;
+    for(const ch of line){ if(ch==='"'){inQ=!inQ;}else if(ch===','&&!inQ){cols.push(cur.trim());cur='';}else{cur+=ch;} }
+    cols.push(cur.trim());
+    const obj={}; headers.forEach((h,i)=>{ obj[h]=(cols[i]||'').replace(/^"|"$/g,''); }); return obj;
+  });
+}
+
+/* ── Auth ───────────────────────────────────────────────── */
+onAuthStateChanged(auth, async user => {
+  try {
+    if(user){
+      ME = user;
+      try{
+        const snap = await getDoc(doc(db,'users',user.uid));
+        if(snap.exists()){
+          PROFILE = { uid: user.uid, ...snap.data() };
+        } else {
+          const profileData = { name: user.displayName||user.email, email: user.email, role: 'admin', campus: null };
+          await setDoc(doc(db,'users',user.uid), profileData);
+          PROFILE = { uid: user.uid, ...profileData };
+        }
+      } catch(e){
+        console.warn('Could not read profile, defaulting to admin:', e.message);
+        PROFILE = { uid: user.uid, name: user.displayName||user.email, email: user.email, role: 'admin', campus: null };
+      }
+      if(PROFILE.role==='admin') await mountAdmin();
+      else await mountSupervisor();
+    } else {
+      ME=null; PROFILE=null;
+      showPage('page-login');
+    }
+  } catch(e) {
+    console.error('Fatal error:', e);
+    showErr('Error loading application: '+e.message+'<br><br><button onclick="location.reload()" style="padding:8px 16px;background:var(--accent);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px">Retry</button>');
+  }
+});
+
+/* ── Login ──────────────────────────────────────────────── */
+el('login-btn').addEventListener('click', async()=>{
+  const email=el('login-email').value.trim();
+  const pass=el('login-password').value;
+  const errEl=el('login-error');
+  errEl.classList.add('hidden');
+  if(!email||!pass){ errEl.textContent='Email and password required.'; show('login-error'); return; }
+  const btn=el('login-btn'); btn.disabled=true; btn.textContent='Signing in…';
+  try{ await signInWithEmailAndPassword(auth,email,pass); }
+  catch(e){
+    errEl.textContent = e.message.includes('invalid-credential')||e.message.includes('wrong-password')
+      ? 'Incorrect email or password.' : e.message.replace('Firebase:','').trim();
+    show('login-error'); btn.disabled=false; btn.textContent='Sign In';
+  }
+});
+el('login-password').addEventListener('keydown',e=>{ if(e.key==='Enter') el('login-btn').click(); });
+
+async function doLogout(){ if(svUnsub){svUnsub();svUnsub=null;} await signOut(auth); }
+el('logout-btn-admin').addEventListener('click',doLogout);
+// logout-btn-sup bound in mountSupervisor
+
+/* ── Load shared data ───────────────────────────────────── */
+async function loadShared(){
+  const [cSnap,sSnap,setSnap] = await Promise.all([
+    getDocs(collection(db,'campuses')),
+    getDocs(query(collection(db,'users'),where('role','==','supervisor'))),
+    getDoc(doc(db,'settings','global'))
+  ]);
+  CAMPUSES = cSnap.docs.map(d=>({id:d.id,...d.data()}));
+  SUPS     = sSnap.docs.map(d=>({id:d.id,...d.data()}));
+  SETTINGS = setSnap.exists()?setSnap.data():{allocationMode:'fcfs',maxPrincipal:6,maxCo:6};
+  if(!SETTINGS.maxPrincipal) SETTINGS.maxPrincipal=6;
+  if(!SETTINGS.maxCo) SETTINGS.maxCo=6;
+}
+
+/* ══════════════════════════════════════════════════════════
+   SUPERVISOR VIEW
+══════════════════════════════════════════════════════════ */
+async function mountSupervisor(){
+  try { await loadShared(); } catch(e){ console.warn('loadShared partial fail:',e); }
+  showPage('page-supervisor');
+  const p=PROFILE;
+  setTxt('sup-name-display', p.name||p.email);
+  el('sup-avatar').textContent = ini(p.name||p.email);
+  const cn = CAMPUSES.find(c=>c.id===p.campus)?.name||'All Campuses';
+  setTxt('sup-campus-badge','🏫 '+cn);
+  const mEl=el('alloc-mode-badge');
+  if(SETTINGS.allocationMode==='fcfs'){ mEl.className='badge badge-amber'; mEl.textContent='🔒 First-Come-First-Serve'; }
+  else{ mEl.className='badge badge-blue'; mEl.textContent='👥 Multi-Supervisor'; }
+
+  // Use onclick (idempotent on re-mount)
+  el('logout-btn-sup').onclick=doLogout;
+
+  // Back to admin button (only for admins using supervisor view)
+  if(p.role==='admin'){
+    show('back-to-admin-btn');
+    el('back-to-admin-btn').onclick=async()=>{ if(svUnsub){svUnsub();svUnsub=null;} await mountAdmin(); };
+  } else {
+    hide('back-to-admin-btn');
+  }
+
+  const isCoOnly = p.supervisorType==='co';
+
+  // Reset view state
+  el('sv-campus-picker').classList.add('hidden');
+  el('sv-campus-picker').style.display='none';
+  el('sv-main-view').classList.add('hidden');
+  el('sv-main-view').style.display='none';
+
+  // Replace search input to remove stale listeners
+  const oldSearch=el('sv-search');
+  if(oldSearch){
+    const newSearch=oldSearch.cloneNode(true);
+    oldSearch.parentNode.replaceChild(newSearch,oldSearch);
+    newSearch.addEventListener('input',deb(e=>{
+      const term=e.target.value.toLowerCase();
+      const base=svCampus==='all'?STUDENTS:STUDENTS.filter(s=>s.campus===svCampus);
+      renderSVTable(base.filter(s=>
+        (s.name||'').toLowerCase().includes(term)||(s.studentId||'').toLowerCase().includes(term)||(s.proposalTitle||'').toLowerCase().includes(term)
+      ));
+    }));
+  }
+
+  if(isCoOnly){
+    showSVMain();
+    buildSVCampusPills(null);
+    svCampus='all'; startLive();
+    return;
+  }
+
+  if(p.campus){
+    showSVMain();
+    buildSVCampusPills(p.campus);
+    svCampus=p.campus; startLive();
+    return;
+  }
+
+  showCampusPicker();
+}
+
+function showCampusPicker(){
+  el('sv-campus-picker').classList.remove('hidden');
+  el('sv-campus-picker').style.display='flex';
+  el('sv-main-view').classList.add('hidden');
+  el('sv-main-view').style.display='none';
+  const grid=el('sv-campus-picker-grid');
+  grid.innerHTML=CAMPUSES.map(c=>`
+    <div class="campus-pick-card" data-campus-id="${c.id}">
+      <div class="cp-icon">🏫</div>
+      <div class="cp-name">${esc(c.name)}</div>
+      <div class="cp-sub">${esc(c.location||'')}${c.semester?'<br>'+esc(c.semester):''}${c.year?' · '+esc(c.year):''}</div>
+    </div>`).join('');
+  grid.querySelectorAll('.campus-pick-card').forEach(card=>{
+    card.onclick=()=>{
+      svCampus=card.dataset.campusId;
+      el('sv-campus-picker').classList.add('hidden');
+      el('sv-campus-picker').style.display='none';
+      showSVMain();
+      buildSVCampusPills(svCampus);
+      startLive();
+    };
+  });
+}
+
+function showSVMain(){
+  el('sv-main-view').classList.remove('hidden');
+  el('sv-main-view').style.display='block';
+}
+
+function buildSVCampusPills(activeCampusId){
+  const pillsEl=el('sv-campus-pills');
+  if(!pillsEl) return;
+  const isCoOnly = PROFILE?.supervisorType === 'co';
+  // Principal supervisors only see their campus label — no switching
+  if(!isCoOnly && activeCampusId){
+    const camp=CAMPUSES.find(c=>c.id===activeCampusId);
+    pillsEl.innerHTML=`<span class="badge badge-blue" style="font-size:12px;padding:4px 12px">🏫 ${esc(camp?.name||activeCampusId)}</span>`;
+    return;
+  }
+  // Co-supervisor: campus switcher pills
+  pillsEl.innerHTML=`<button class="campus-pill ${!activeCampusId?'active':''}" data-campus="all">All Campuses</button>`+
+    CAMPUSES.map(c=>`<button class="campus-pill ${c.id===activeCampusId?'active':''}" data-campus="${c.id}">${esc(c.name)}</button>`).join('');
+  pillsEl.querySelectorAll('.campus-pill').forEach(pill=>{
+    pill.onclick=()=>{
+      pillsEl.querySelectorAll('.campus-pill').forEach(p=>p.classList.remove('active')); pill.classList.add('active');
+      svCampus=pill.dataset.campus; startLive();
+    };
+  });
+}
+
+function startLive(){
+  if(svUnsub){svUnsub();svUnsub=null;}
+  // Always query by slNo only — no compound index needed.
+  // Campus filtering done client-side to avoid Firestore composite index requirement.
+  const q = query(collection(db,'students'),orderBy('slNo'));
+  svUnsub = onSnapshot(q, snap=>{
+    const all = snap.docs.map(d=>({id:d.id,...d.data()}));
+    STUDENTS = all; // keep full set for capacity counting
+    const filtered = svCampus==='all' ? all : all.filter(s=>s.campus===svCampus);
+    renderSVStats(filtered); renderSVTable(filtered);
+  }, err=>{ console.error(err); toast('Error: '+err.message,'error'); });
+}
+
+function renderSVStats(students){
+  const total=students.length, alloc=students.filter(s=>s.principalSupervisorId).length;
+  const pct=total?Math.round(alloc/total*100):0;
+  setTxt('stat-total',total); setTxt('stat-alloc',alloc); setTxt('stat-pending',total-alloc); setTxt('stat-pct',pct+'%');
+  el('alloc-progress').style.width=pct+'%';
+}
+
+function renderSVTable(students){
+  const tbody=el('students-tbody');
+  if(!students.length){ tbody.innerHTML=`<tr><td colspan="9" style="text-align:center;padding:48px;color:var(--text2)">No students found</td></tr>`; return; }
+  const isAdmin=PROFILE?.role==='admin', myUid=PROFILE?.uid;
+
+  // Count current allocations per supervisor across ALL students (not just filtered)
+  const principalCount={}, coCount={};
+  STUDENTS.forEach(s=>{
+    if(s.principalSupervisorId) principalCount[s.principalSupervisorId]=(principalCount[s.principalSupervisorId]||0)+1;
+    if(s.coSupervisorId) coCount[s.coSupervisorId]=(coCount[s.coSupervisorId]||0)+1;
+  });
+
+  tbody.innerHTML=students.map(s=>{
+    const isAlloc=!!s.principalSupervisorId, isMine=s.principalSupervisorId===myUid;
+    const locked=isAlloc&&!isAdmin&&SETTINGS.allocationMode==='fcfs'&&!isMine;
+    const statusBadge=isAlloc?(isMine?`<span class="badge badge-blue">My Student</span>`:`<span class="badge badge-amber">Allocated</span>`):`<span class="badge badge-green">Available</span>`;
+
+    let principalCell;
+    if(locked){
+      principalCell=`<div><span class="fw-600 text-sm">${esc(s.principalSupervisorName||'—')}</span><br><span class="text-xs text-muted">${fmtDate(s.allocatedAt)}</span></div>`;
+    } else {
+      // Principal supervisor: only same-campus supervisors allowed (unless admin)
+      const eligiblePrincipal = SUPS.filter(sup=>{
+        if(isAdmin) return true;
+        // Must be principal or both type
+        if(sup.supervisorType==='co') return false;
+        // Campus must match student campus
+        if(s.campus && sup.campus && sup.campus !== s.campus) return false;
+        return true;
+      });
+      const opts=eligiblePrincipal.map(sup=>{
+        const sel=s.principalSupervisorId===sup.id?'selected':'';
+        const cnt=principalCount[sup.id]||0;
+        const max=SETTINGS.maxPrincipal;
+        const full=(cnt>=max)&&s.principalSupervisorId!==sup.id;
+        const disAttr=full&&!isAdmin?'disabled':'';
+        return `<option value="${sup.id}" data-name="${esc(sup.name)}" ${sel} ${disAttr}>${esc(sup.name)} (${cnt}/${max})${full?' – Full':''}</option>`;
+      }).join('');
+      const noSups=!eligiblePrincipal.length?`<option value="" disabled>No eligible supervisors for this campus</option>`:'';
+      principalCell=`<select class="sup-select" data-action="assign-principal" data-sid="${s.id}"><option value="">— Select supervisor —</option>${noSups}${opts}</select>`;
+    }
+
+    // Co-supervisor: no campus restriction, show all who are co or both type
+    const eligibleCo = SUPS.filter(sup=>isAdmin || sup.supervisorType!=='principal');
+    const coOpts=eligibleCo.map(sup=>{
+      const sel=s.coSupervisorId===sup.id?'selected':'';
+      const cnt=coCount[sup.id]||0;
+      const max=SETTINGS.maxCo;
+      const full=(cnt>=max)&&s.coSupervisorId!==sup.id;
+      const disAttr=full&&!isAdmin?'disabled':'';
+      return `<option value="${sup.id}" data-name="${esc(sup.name)}" ${sel} ${disAttr}>${esc(sup.name)} (${cnt}/${max})${full?' – Full':''}</option>`;
+    }).join('');
+    const coDisabled=(!isAlloc&&!isAdmin)?'disabled':'';
+    const coCell=`<select class="sup-select" data-action="assign-co" data-sid="${s.id}" ${coDisabled}><option value="">— None —</option>${coOpts}</select>`;
+
+    const prefCell=s.studentPreference?`<span class="pref-warn" title="Prefers: ${esc(s.studentPreference)}">⭐ ${esc(s.studentPreference)}</span>`:`<span class="text-xs text-muted">None</span>`;
+    const canEdit=isAdmin||isMine;
+    const commentCell=`<div class="flex items-center gap-8"><span class="truncate text-sm" style="max-width:110px" title="${esc(s.comment||'')}">${esc(s.comment||'—')}</span>${canEdit?`<button class="btn btn-sm" data-action="edit-comment" data-sid="${s.id}">✏️</button>`:''}</div>`;
+
+    // Summary: inline snippet + "Read more" → modal; link shown as small icon if present
+    const summary=(s.proposalSummary||'').trim();
+    const SNIPPET_LEN=100;
+    let summaryCell='';
+    if(summary){
+      const snippet=summary.length>SNIPPET_LEN?summary.slice(0,SNIPPET_LEN)+'…':summary;
+      const readMore=summary.length>SNIPPET_LEN?`<button class="read-more-btn" data-action="view-summary" data-sid="${s.id}">Read more</button>`:'';
+      const linkIcon=s.proposalLink?`<a href="${esc(s.proposalLink)}" target="_blank" title="Open full proposal" style="margin-left:4px;font-size:11px;color:var(--text2)">🔗</a>`:'';
+      summaryCell=`<div><span class="summary-snippet">${esc(snippet)}</span>${readMore}${linkIcon}</div>`;
+    } else if(s.proposalLink){
+      summaryCell=`<a href="${esc(s.proposalLink)}" target="_blank" class="btn btn-sm">🔗 Open</a>`;
+    } else {
+      summaryCell=`<span class="text-xs text-muted">—</span>`;
+    }
+
+    const deallocBtn=isAlloc&&(isAdmin||isMine)?`<button class="btn btn-sm btn-danger" data-action="dealloc" data-sid="${s.id}" style="margin-top:4px">✕</button>`:'';
+    const campusBadge=s.campusName?`<span class="badge badge-gray" style="margin-top:3px;display:inline-block">${esc(s.campusName)}</span>`:'';
+
+    return `<tr data-sid="${s.id}">
+      <td class="text-xs text-muted">${s.slNo||''}</td>
+      <td><div class="fw-600">${esc(s.name)}</div><div class="text-xs text-muted">${esc(s.studentId)}</div>${campusBadge}</td>
+      <td><div class="pc text-sm">${esc(s.proposalTitle||'No title')}</div></td>
+      <td>${statusBadge}</td>
+      <td>${principalCell}</td>
+      <td>${coCell}</td>
+      <td>${prefCell}</td>
+      <td>${commentCell}</td>
+      <td>${summaryCell}${deallocBtn}</td>
+    </tr>`;
+  }).join('');
+  bindSVEvents(students);
+}
+
+function bindSVEvents(students){
+  const tbody=el('students-tbody');
+  tbody.querySelectorAll('[data-action="assign-principal"]').forEach(sel=>{
+    sel.addEventListener('change',async e=>{
+      const sid=e.target.dataset.sid, supId=e.target.value, supName=e.target.selectedOptions[0]?.dataset?.name||'';
+      if(!supId) return;
+      const s=students.find(x=>x.id===sid);
+      const sup=SUPS.find(x=>x.id===supId);
+      // Enforce campus match for principal (non-admin)
+      if(!PROFILE||PROFILE.role!=='admin'){
+        if(sup && s.campus && sup.campus && sup.campus!==s.campus){
+          toast(`Campus mismatch: ${supName} is assigned to a different campus.`,'error');
+          e.target.value=s.principalSupervisorId||''; return;
+        }
+      }
+      if(s?.studentPreference&&s.studentPreference!==PROFILE?.name&&s.studentPreference!==supName){
+        if(!confirm(`⚠️ This student prefers "${s.studentPreference}".\n\nOverride and assign "${supName}"?`)){ e.target.value=s.principalSupervisorId||''; return; }
+      }
+      if(PROFILE?.role!=='admin'){
+        const cnt=STUDENTS.filter(x=>x.principalSupervisorId===supId&&x.id!==sid).length;
+        if(cnt>=SETTINGS.maxPrincipal){ toast(`${supName} has reached the limit of ${SETTINGS.maxPrincipal} principal students.`,'error'); e.target.value=s.principalSupervisorId||''; return; }
+      }
+      try{
+        const ref=doc(db,'students',sid); const snap=await getDoc(ref);
+        const data=snap.data()||{};
+        if(SETTINGS.allocationMode==='fcfs'&&data.principalSupervisorId&&data.principalSupervisorId!==PROFILE?.uid&&PROFILE?.role!=='admin'){
+          toast(`Already allocated to ${data.principalSupervisorName}. Admin can override.`,'error'); e.target.value=data.principalSupervisorId||''; return;
+        }
+        await updateDoc(ref,{ principalSupervisorId:supId, principalSupervisorName:supName, allocatedAt:serverTimestamp(), allocatedBy:ME.uid, allocationMode:SETTINGS.allocationMode });
+        toast(`Allocated ${s?.name} to ${supName}`,'success');
+      }catch(err){ toast('Error: '+err.message,'error'); }
+    });
+  });
+  tbody.querySelectorAll('[data-action="assign-co"]').forEach(sel=>{
+    sel.addEventListener('change',async e=>{
+      const sid=e.target.dataset.sid, coId=e.target.value, coName=e.target.selectedOptions[0]?.dataset?.name||'';
+      const s=students.find(x=>x.id===sid);
+      // Check co capacity
+      if(coId&&PROFILE?.role!=='admin'){
+        const cnt=STUDENTS.filter(x=>x.coSupervisorId===coId&&x.id!==sid).length;
+        if(cnt>=SETTINGS.maxCo){ toast(`${coName} has reached the limit of ${SETTINGS.maxCo} co-supervised students.`,'error'); e.target.value=s.coSupervisorId||''; return; }
+      }
+      try{ await updateDoc(doc(db,'students',sid),{coSupervisorId:coId||null,coSupervisorName:coName||null}); toast(`Co-supervisor updated for ${s?.name}`,'success'); }
+      catch(err){ toast('Error: '+err.message,'error'); }
+    });
+  });
+  tbody.querySelectorAll('[data-action="dealloc"]').forEach(btn=>{
+    btn.addEventListener('click',async()=>{
+      const s=students.find(x=>x.id===btn.dataset.sid);
+      if(!confirm(`Remove allocation for ${s?.name}?`)) return;
+      try{ await updateDoc(doc(db,'students',btn.dataset.sid),{principalSupervisorId:null,principalSupervisorName:null,coSupervisorId:null,coSupervisorName:null,allocatedAt:null,allocatedBy:null}); toast('Allocation removed','info'); }
+      catch(err){ toast('Error: '+err.message,'error'); }
+    });
+  });
+  tbody.querySelectorAll('[data-action="edit-comment"]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const s=students.find(x=>x.id===btn.dataset.sid);
+      const v=prompt(`Comment for ${s?.name}:`,s?.comment||'');
+      if(v===null) return;
+      updateDoc(doc(db,'students',btn.dataset.sid),{comment:v}).then(()=>toast('Comment saved','success')).catch(e=>toast('Error: '+e.message,'error'));
+    });
+  });
+  tbody.querySelectorAll('[data-action="edit-link"]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const s=students.find(x=>x.id===btn.dataset.sid);
+      const v=prompt(`Proposal link for ${s?.name}:`,s?.proposalLink||'');
+      if(v===null) return;
+      updateDoc(doc(db,'students',btn.dataset.sid),{proposalLink:v}).then(()=>toast('Link saved','success')).catch(e=>toast('Error: '+e.message,'error'));
+    });
+  });
+  tbody.querySelectorAll('[data-action="view-summary"]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const s=students.find(x=>x.id===btn.dataset.sid);
+      if(!s) return;
+      el('modal-proposal-title').textContent=s.proposalTitle||'(No title)';
+      el('modal-summary-body').textContent=s.proposalSummary||'No summary available.';
+      el('summary-modal').classList.remove('hidden');
+    });
+  });
+}
+
+/* ══════════════════════════════════════════════════════════
+   ADMIN VIEW
+══════════════════════════════════════════════════════════ */
+async function mountAdmin(){
+  try {
+    await loadShared();
+    const sSnap=await getDocs(query(collection(db,'students'),orderBy('slNo')));
+    STUDENTS=sSnap.docs.map(d=>({id:d.id,...d.data()}));
+  } catch(e) {
+    console.error('mountAdmin loadShared failed:', e);
+    // Still show the page; tabs will be empty but not broken
+  }
+  showPage('page-admin');
+  setTxt('admin-name-display',PROFILE.name||PROFILE.email);
+  el('admin-avatar').textContent=ini(PROFILE.name||PROFILE.email);
+
+  // Use onclick (idempotent) not addEventListener (stacks on re-mount)
+  document.querySelectorAll('.sidebar-item').forEach(item=>{
+    item.onclick=()=>{
+      document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(t=>t.classList.remove('active'));
+      item.classList.add('active'); el(item.dataset.tab)?.classList.add('active');
+      if(item.dataset.tab==='tab-allocations') renderAllocations();
+    };
+  });
+  el('goto-sv-btn').onclick=async()=>{ if(svUnsub){svUnsub();svUnsub=null;} await mountSupervisor(); };
+  el('export-csv-btn').onclick=exportCSV;
+  el('export-campus-btn').onclick=exportByCampus;
+  el('export-sup-btn').onclick=exportBySupervisor;
+
+  // Reset sidebar to first tab on each mount
+  document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(t=>t.classList.remove('active'));
+  document.querySelector('.sidebar-item[data-tab="tab-campuses"]')?.classList.add('active');
+  el('tab-campuses')?.classList.add('active');
+
+  initCampusesTab(); initSupervisorsTab(); initStudentsTab(); initSettingsTab();
+}
+
+/* ── Campuses ── */
+function initCampusesTab(){
+  renderCampusesList();
+  el('campus-save-btn').onclick=async()=>{
+    const name=el('campus-name').value.trim(), loc=el('campus-loc').value.trim(),
+          semester=el('campus-semester').value.trim(), year=el('campus-year').value.trim(),
+          editId=el('campus-edit-id').value;
+    if(!name){ toast('Campus name required','error'); return; }
+    try{
+      if(editId) await updateDoc(doc(db,'campuses',editId),{name,location:loc,semester,year});
+      else await addDoc(collection(db,'campuses'),{name,location:loc,semester,year,createdAt:serverTimestamp()});
+      el('campus-name').value=''; el('campus-loc').value=''; el('campus-semester').value=''; el('campus-year').value=''; el('campus-edit-id').value='';
+      el('campus-form-title').textContent='Add Campus'; el('campus-save-btn').textContent='Add Campus'; hide('campus-cancel-btn');
+      await reloadCampuses(); toast('Campus saved','success');
+    }catch(e){ toast('Error: '+e.message,'error'); }
+  };
+  el('campus-cancel-btn').onclick=()=>{ el('campus-name').value=''; el('campus-loc').value=''; el('campus-semester').value=''; el('campus-year').value=''; el('campus-edit-id').value=''; el('campus-form-title').textContent='Add Campus'; el('campus-save-btn').textContent='Add Campus'; hide('campus-cancel-btn'); };
+}
+async function reloadCampuses(){ const snap=await getDocs(collection(db,'campuses')); CAMPUSES=snap.docs.map(d=>({id:d.id,...d.data()})); renderCampusesList(); refreshCampusDropdowns(); }
+function renderCampusesList(){
+  const e=el('campuses-list');
+  if(!CAMPUSES.length){ e.innerHTML=`<div class="text-muted text-sm" style="padding:12px">No campuses yet.</div>`; return; }
+  e.innerHTML=CAMPUSES.map(c=>`<div class="flex items-center justify-between" style="padding:10px 0;border-bottom:1px solid var(--border)">
+    <div>
+      <span class="fw-600">${esc(c.name)}</span>
+      <span class="text-xs text-muted" style="margin-left:8px">${esc(c.location||'')}</span>
+      ${c.semester?`<span class="badge badge-gray" style="margin-left:6px">${esc(c.semester)}</span>`:''}
+      ${c.year?`<span class="badge badge-blue" style="margin-left:4px">${esc(c.year)}</span>`:''}
+    </div>
+    <div class="flex gap-8">
+      <button class="btn btn-sm" onclick="editCampus('${c.id}','${esc(c.name).replace(/'/g,"\\'")}','${esc(c.location||'').replace(/'/g,"\\'")}','${esc(c.semester||'').replace(/'/g,"\\'")}','${esc(c.year||'').replace(/'/g,"\\'")}')">Edit</button>
+      <button class="btn btn-sm btn-danger" onclick="delCampus('${c.id}')">Delete</button>
+    </div></div>`).join('');
+}
+window.el=el; window.show=show; window.hide=hide;
+window.editCampus=(id,name,loc,semester,year)=>{
+  el('campus-name').value=name; el('campus-loc').value=loc;
+  el('campus-semester').value=semester; el('campus-year').value=year;
+  el('campus-edit-id').value=id;
+  el('campus-form-title').textContent='Edit Campus'; el('campus-save-btn').textContent='Update Campus'; show('campus-cancel-btn');
+};
+window.delCampus=async(id)=>{ if(!confirm('Delete campus?')) return; try{ await deleteDoc(doc(db,'campuses',id)); await reloadCampuses(); toast('Deleted','info'); }catch(e){ toast('Error: '+e.message,'error'); } };
+
+function refreshCampusDropdowns(){
+  const opts=`<option value="">— Select Campus —</option>`+CAMPUSES.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  ['sup-campus','s-campus'].forEach(id=>{ const e=el(id); if(e) e.innerHTML=opts; });
+  const pEl=el('admin-campus-pills');
+  if(pEl){ pEl.innerHTML=`<button class="campus-pill active" data-campus="all">All</button>`+CAMPUSES.map(c=>`<button class="campus-pill" data-campus="${c.id}">${esc(c.name)}</button>`).join('');
+    pEl.querySelectorAll('.campus-pill').forEach(p=>p.addEventListener('click',()=>{ pEl.querySelectorAll('.campus-pill').forEach(x=>x.classList.remove('active')); p.classList.add('active'); const f=p.dataset.campus; renderStudentsList(f==='all'?STUDENTS:STUDENTS.filter(s=>s.campus===f)); })); }
+}
+
+/* ── Supervisors ── */
+function initSupervisorsTab(){
+  refreshCampusDropdowns(); renderSupervisorsList();
+  el('sup-save-btn').onclick=async()=>{
+    const name=el('sup-name').value.trim(), email=el('sup-email').value.trim(), pass=el('sup-password').value,
+          campus=el('sup-campus').value, type=el('sup-type').value, editId=el('sup-edit-id').value;
+    if(!name||!email){ toast('Name and email required','error'); return; }
+    try{
+      if(editId){ await updateDoc(doc(db,'users',editId),{name,campus,supervisorType:type}); }
+      else{
+        if(!pass){ toast('Password required for new supervisor','error'); return; }
+        const cred=await createUserWithEmailAndPassword(auth,email,pass);
+        await setDoc(doc(db,'users',cred.user.uid),{name,email,campus,supervisorType:type,role:'supervisor'});
+      }
+      ['sup-name','sup-email','sup-password'].forEach(id=>{const e=el(id);if(e){e.value='';e.disabled=false;}});
+      el('sup-edit-id').value=''; el('sup-form-title').textContent='Add Supervisor'; el('sup-save-btn').textContent='Add Supervisor'; hide('sup-cancel-btn');
+      const snap=await getDocs(query(collection(db,'users'),where('role','==','supervisor'))); SUPS=snap.docs.map(d=>({id:d.id,...d.data()}));
+      renderSupervisorsList(); renderPrefDropdown(); toast('Supervisor saved','success');
+    }catch(e){ toast('Error: '+e.message,'error'); }
+  };
+  el('sup-cancel-btn').onclick=()=>{ ['sup-name','sup-email','sup-password'].forEach(id=>{const e=el(id);if(e){e.value='';e.disabled=false;}}); el('sup-edit-id').value=''; el('sup-form-title').textContent='Add Supervisor'; el('sup-save-btn').textContent='Add Supervisor'; hide('sup-cancel-btn'); };
+}
+function renderSupervisorsList(){
+  const e=el('supervisors-list');
+  if(!SUPS.length){ e.innerHTML=`<div class="text-muted text-sm" style="padding:12px">No supervisors yet.</div>`; return; }
+  e.innerHTML=`<div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Campus</th><th>Type</th><th>Actions</th></tr></thead><tbody>${SUPS.map(s=>{
+    const cn=CAMPUSES.find(c=>c.id===s.campus)?.name||s.campus||'—';
+    return `<tr><td class="fw-600">${esc(s.name)}</td><td class="text-muted">${esc(s.email)}</td><td><span class="badge badge-gray">${esc(cn)}</span></td>
+    <td><span class="badge ${s.supervisorType==='co'?'badge-purple':s.supervisorType==='principal'?'badge-blue':'badge-green'}">${esc(s.supervisorType||'both')}</span></td>
+    <td><div class="flex gap-8"><button class="btn btn-sm" onclick="editSup('${s.id}','${esc(s.name)}','${esc(s.email)}','${s.campus||''}','${s.supervisorType||'both'}')">Edit</button><button class="btn btn-sm btn-danger" onclick="delSup('${s.id}')">Delete</button></div></td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+window.editSup=(id,name,email,campus,type)=>{ el('sup-name').value=name; el('sup-email').value=email; el('sup-email').disabled=true; el('sup-password').value=''; el('sup-campus').value=campus; el('sup-type').value=type; el('sup-edit-id').value=id; el('sup-form-title').textContent='Edit Supervisor'; el('sup-save-btn').textContent='Update Supervisor'; show('sup-cancel-btn'); };
+window.delSup=async(id)=>{ if(!confirm('Delete supervisor?')) return; try{ await deleteDoc(doc(db,'users',id)); const snap=await getDocs(query(collection(db,'users'),where('role','==','supervisor'))); SUPS=snap.docs.map(d=>({id:d.id,...d.data()})); renderSupervisorsList(); toast('Deleted','info'); }catch(e){ toast('Error: '+e.message,'error'); } };
+
+/* ── Students ── */
+function initStudentsTab(){
+  refreshCampusDropdowns(); renderPrefDropdown(); renderStudentsList(STUDENTS);
+  el('student-save-btn').onclick=async()=>{
+    const name=el('s-name').value.trim(); if(!name){ toast('Student name required','error'); return; }
+    const campus=el('s-campus').value, campusName=CAMPUSES.find(c=>c.id===campus)?.name||'', editId=el('s-edit-id').value;
+    const data={ slNo:parseInt(el('s-slno').value)||0, name, studentId:el('s-id').value.trim(), campus, campusName, proposalTitle:el('s-title').value.trim(), proposalSummary:el('s-summary').value.trim(), proposalLink:el('s-link').value.trim(), studentPreference:el('s-pref').value };
+    try{
+      if(editId) await updateDoc(doc(db,'students',editId),{...data,updatedAt:serverTimestamp()});
+      else await addDoc(collection(db,'students'),{...data,createdAt:serverTimestamp()});
+      ['s-slno','s-name','s-id','s-title','s-summary','s-link'].forEach(id=>{const e=el(id);if(e)e.value='';}); el('s-campus').value=''; el('s-pref').value=''; el('s-edit-id').value='';
+      el('student-form-title').textContent='Add Student'; el('student-save-btn').textContent='Add Student'; hide('student-cancel-btn');
+      const snap=await getDocs(query(collection(db,'students'),orderBy('slNo'))); STUDENTS=snap.docs.map(d=>({id:d.id,...d.data()}));
+      renderStudentsList(STUDENTS); toast('Student saved','success');
+    }catch(e){ toast('Error: '+e.message,'error'); }
+  };
+  el('student-cancel-btn').onclick=()=>{ ['s-slno','s-name','s-id','s-title','s-summary','s-link'].forEach(id=>{const e=el(id);if(e)e.value='';}); el('s-campus').value=''; el('s-pref').value=''; el('s-edit-id').value=''; el('student-form-title').textContent='Add Student'; el('student-save-btn').textContent='Update Student'; hide('student-cancel-btn'); };
+  const dz=el('csv-drop-zone'); dz.addEventListener('click',()=>el('csv-input').click()); dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragging');}); dz.addEventListener('dragleave',()=>dz.classList.remove('dragging')); dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('dragging');handleCSV(e.dataTransfer.files[0]);}); el('csv-input').addEventListener('change',e=>handleCSV(e.target.files[0]));
+}
+function renderPrefDropdown(){ const e=el('s-pref'); if(!e) return; e.innerHTML=`<option value="">— No preference —</option>`+SUPS.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join(''); }
+function renderStudentsList(students){
+  const e=el('students-list');
+  if(!students.length){ e.innerHTML=`<div class="text-muted text-sm" style="padding:12px">No students yet.</div>`; return; }
+  e.innerHTML=`<div class="tw"><table><thead><tr><th>#</th><th>Student</th><th>ID</th><th>Campus</th><th>Proposal Title</th><th>Principal</th><th>Co-Sup</th><th>Preference</th><th>Link</th><th>Actions</th></tr></thead><tbody>${students.map(s=>{
+    const cn=CAMPUSES.find(c=>c.id===s.campus)?.name||'—';
+    return `<tr><td class="text-xs text-muted">${s.slNo||''}</td><td class="fw-600">${esc(s.name)}</td><td class="text-xs text-muted">${esc(s.studentId)}</td>
+    <td><span class="badge badge-gray">${esc(cn)}</span></td><td class="pc text-sm" title="${esc(s.proposalTitle)}">${esc(s.proposalTitle||'—')}</td>
+    <td>${s.principalSupervisorName?`<span class="badge badge-blue">${esc(s.principalSupervisorName)}</span>`:'<span class="text-xs text-muted">—</span>'}</td>
+    <td>${s.coSupervisorName?`<span class="badge badge-purple">${esc(s.coSupervisorName)}</span>`:'<span class="text-xs text-muted">—</span>'}</td>
+    <td>${s.studentPreference?`<span class="pref-warn">⭐ ${esc(s.studentPreference)}</span>`:'<span class="text-xs text-muted">—</span>'}</td>
+    <td>${s.proposalLink?`<a href="${esc(s.proposalLink)}" target="_blank" class="btn btn-sm">🔗</a>`:'—'}</td>
+    <td><div class="flex gap-8"><button class="btn btn-sm" onclick="editStudent('${s.id}')">Edit</button><button class="btn btn-sm btn-danger" onclick="delStudent('${s.id}')">Delete</button>${s.principalSupervisorId?`<button class="btn btn-sm" onclick="clearAlloc('${s.id}')">Clear</button>`:''}</div></td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+window.editStudent=id=>{ const s=STUDENTS.find(x=>x.id===id); if(!s) return; el('s-slno').value=s.slNo||''; el('s-name').value=s.name||''; el('s-id').value=s.studentId||''; el('s-campus').value=s.campus||''; el('s-title').value=s.proposalTitle||''; el('s-summary').value=s.proposalSummary||''; el('s-link').value=s.proposalLink||''; el('s-pref').value=s.studentPreference||''; el('s-edit-id').value=id; el('student-form-title').textContent='Edit Student'; el('student-save-btn').textContent='Update Student'; show('student-cancel-btn'); el('student-form-title').scrollIntoView({behavior:'smooth'}); };
+window.delStudent=async id=>{ const s=STUDENTS.find(x=>x.id===id); if(!confirm(`Delete ${s?.name}?`)) return; try{ await deleteDoc(doc(db,'students',id)); STUDENTS=STUDENTS.filter(x=>x.id!==id); renderStudentsList(STUDENTS); toast('Deleted','info'); }catch(e){ toast('Error: '+e.message,'error'); } };
+window.clearAlloc=async id=>{ const s=STUDENTS.find(x=>x.id===id); if(!confirm(`Clear allocation for ${s?.name}?`)) return; try{ await updateDoc(doc(db,'students',id),{principalSupervisorId:null,principalSupervisorName:null,coSupervisorId:null,coSupervisorName:null,allocatedAt:null,allocatedBy:null}); const snap=await getDocs(query(collection(db,'students'),orderBy('slNo'))); STUDENTS=snap.docs.map(d=>({id:d.id,...d.data()})); renderStudentsList(STUDENTS); toast('Cleared','info'); }catch(e){ toast('Error: '+e.message,'error'); } };
+
+async function handleCSV(file){
+  if(!file) return;
+  const text=await file.text(), rows=parseCSV(text);
+  if(!rows.length){ toast('No rows in CSV','error'); return; }
+  const students=rows.map((row,i)=>({
+    slNo:parseInt(row['SL. No']||row['SL No']||row['#']||row['sl'])||(i+1),
+    name:row['Student Name']||row['name']||row['Name']||'',
+    studentId:row['ID']||row['id']||row['Student ID']||'',
+    proposalTitle:row['Proposal Title']||row['title']||row['Proposal']||'',
+    proposalSummary:row['Summary']||row['summary']||row['Proposal Summary']||'',
+    proposalLink:row['Link']||row['link']||row['Proposal Link']||'',
+    studentPreference:row["Student's Preferences"]||row['Preference']||row['preference']||'',
+    campusName:row['Campus']||row['campus']||'',
+    campus:CAMPUSES.find(c=>c.name.toLowerCase()===(row['Campus']||row['campus']||'').toLowerCase())?.id||''
+  })).filter(s=>s.name);
+  if(!students.length){ toast('No valid rows','error'); return; }
+  const pv=el('csv-preview');
+  pv.innerHTML=`<div class="alert alert-info">Found <strong>${students.length}</strong> students.
+    <button class="btn btn-sm btn-primary" id="confirm-csv" style="margin-left:8px">Import All</button>
+    <button class="btn btn-sm" id="cancel-csv" style="margin-left:6px">Cancel</button></div>
+  <div class="tw mt-8"><table><thead><tr><th>#</th><th>Name</th><th>ID</th><th>Campus</th><th>Proposal</th></tr></thead><tbody>${students.slice(0,8).map(s=>`<tr><td>${s.slNo}</td><td>${esc(s.name)}</td><td>${esc(s.studentId)}</td><td>${esc(s.campusName||'—')}</td><td class="pc">${esc(s.proposalTitle)}</td></tr>`).join('')}${students.length>8?`<tr><td colspan="5" class="text-muted text-xs" style="text-align:center">…and ${students.length-8} more</td></tr>`:''}</tbody></table></div>`;
+  show('csv-preview');
+  el('confirm-csv').onclick=async()=>{ try{ const batch=writeBatch(db); students.forEach(s=>{const r=doc(collection(db,'students'));batch.set(r,{...s,createdAt:serverTimestamp()});}); await batch.commit(); const snap=await getDocs(query(collection(db,'students'),orderBy('slNo'))); STUDENTS=snap.docs.map(d=>({id:d.id,...d.data()})); renderStudentsList(STUDENTS); hide('csv-preview'); toast(`Imported ${students.length} students`,'success'); }catch(e){ toast('Import error: '+e.message,'error'); } };
+  el('cancel-csv').onclick=()=>hide('csv-preview');
+}
+
+/* ── Allocations ── */
+async function renderAllocations(){
+  populateExportDropdowns();
+  const snap=await getDocs(query(collection(db,'students'),orderBy('slNo')));
+  const students=snap.docs.map(d=>({id:d.id,...d.data()}));
+  setTxt('a-total',students.length); setTxt('a-alloc',students.filter(s=>s.principalSupervisorId).length); setTxt('a-pending',students.filter(s=>!s.principalSupervisorId).length);
+  const supOpts=SUPS.map(s=>`<option value="${s.id}" data-name="${esc(s.name)}">${esc(s.name)}</option>`).join('');
+  el('alloc-tbody').innerHTML=students.map(s=>{
+    const cn=CAMPUSES.find(c=>c.id===s.campus)?.name||'—';
+    return `<tr><td class="text-xs text-muted">${s.slNo||''}</td>
+    <td><div class="fw-600">${esc(s.name)}</div><div class="text-xs text-muted">${esc(s.studentId)}</div></td>
+    <td><span class="badge badge-gray">${esc(cn)}</span></td>
+    <td><div class="pc text-sm">${esc(s.proposalTitle||'—')}</div>${s.proposalSummary?`<span class="text-xs text-muted">📄 Has summary</span>`:''}</td>
+    <td><select class="sup-select" onchange="aPrincipal('${s.id}',this)"><option value="">— Unassigned —</option>${supOpts}</select></td>
+    <td><select class="sup-select" onchange="aCo('${s.id}',this)"><option value="">— None —</option>${supOpts}</select></td>
+    <td class="text-xs text-muted">${fmtDate(s.allocatedAt)}</td>
+    <td>${s.principalSupervisorId?`<button class="btn btn-sm btn-danger" onclick="clearAlloc('${s.id}');renderAllocations()">Clear</button>`:''}</td></tr>`;
+  }).join('');
+  // Set current selections
+  el('alloc-tbody').querySelectorAll('select').forEach(sel=>{
+    const sid=sel.getAttribute('onchange').match(/'([^']+)'/)[1];
+    const s=students.find(x=>x.id===sid);
+    if(sel.getAttribute('onchange').includes('Principal')&&s?.principalSupervisorId) sel.value=s.principalSupervisorId;
+    if(sel.getAttribute('onchange').includes('Co')&&s?.coSupervisorId) sel.value=s.coSupervisorId;
+  });
+}
+window.renderAllocations=renderAllocations;
+window.aPrincipal=async(sid,sel)=>{ const supId=sel.value, supName=sel.selectedOptions[0]?.dataset?.name||''; if(!supId) return; try{ await updateDoc(doc(db,'students',sid),{principalSupervisorId:supId,principalSupervisorName:supName,allocatedAt:serverTimestamp(),allocatedBy:ME.uid}); toast('Principal updated','success'); }catch(e){ toast('Error: '+e.message,'error'); } };
+window.aCo=async(sid,sel)=>{ const coId=sel.value, coName=sel.selectedOptions[0]?.dataset?.name||''; try{ await updateDoc(doc(db,'students',sid),{coSupervisorId:coId||null,coSupervisorName:coName||null}); toast('Co-supervisor updated','success'); }catch(e){ toast('Error: '+e.message,'error'); } };
+
+/* ── Settings ── */
+function initSettingsTab(){
+  el('settings-mode').value=SETTINGS.allocationMode||'fcfs';
+  el('settings-max-principal').value=SETTINGS.maxPrincipal||6;
+  el('settings-max-co').value=SETTINGS.maxCo||6;
+  el('settings-save-btn').onclick=async()=>{
+    const mode=el('settings-mode').value;
+    const maxP=parseInt(el('settings-max-principal').value)||6;
+    const maxC=parseInt(el('settings-max-co').value)||6;
+    if(maxP<1||maxC<1){ toast('Limits must be at least 1','error'); return; }
+    try{
+      await setDoc(doc(db,'settings','global'),{allocationMode:mode,maxPrincipal:maxP,maxCo:maxC},{merge:true});
+      SETTINGS.allocationMode=mode; SETTINGS.maxPrincipal=maxP; SETTINGS.maxCo=maxC;
+      toast('Settings saved','success');
+    }catch(e){ toast('Error: '+e.message,'error'); }
+  };
+  el('promote-btn').onclick=async()=>{
+    const uid=el('promote-uid').value.trim(), name=el('promote-name').value.trim(), email=el('promote-email').value.trim();
+    if(!uid||!name){ toast('UID and name required','error'); return; }
+    try{ await setDoc(doc(db,'users',uid),{name,email,role:'admin',campus:null},{merge:true}); toast('User promoted to admin!','success'); el('promote-uid').value=''; el('promote-name').value=''; el('promote-email').value=''; }catch(e){ toast('Error: '+e.message,'error'); } };
+}
+
+/* ── Export CSV ── */
+function csvCell(v){ return `"${String(v??'').replace(/"/g,'""')}"`; }
+function downloadCSV(rows,filename){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));
+  a.download=filename; a.click();
+}
+
+async function exportCSV(){
+  const snap=await getDocs(query(collection(db,'students'),orderBy('slNo')));
+  const rows=[['Sl.No','Student Name','Student ID','Campus','Proposal Title','Proposal Summary','Principal Supervisor','Co-Supervisor','Student Preference','Allocated At','Proposal Link','Comment']];
+  snap.docs.forEach(d=>{ const s=d.data(); const cn=CAMPUSES.find(c=>c.id===s.campus)?.name||s.campus||''; rows.push([s.slNo||'',csvCell(s.name),csvCell(s.studentId),csvCell(cn),csvCell(s.proposalTitle),csvCell(s.proposalSummary),csvCell(s.principalSupervisorName),csvCell(s.coSupervisorName),csvCell(s.studentPreference),csvCell(fmtDate(s.allocatedAt)),csvCell(s.proposalLink),csvCell(s.comment)]); });
+  downloadCSV(rows,'allocations.csv');
+  toast('CSV exported','success');
+}
+
+// Slim export: Student Name, ID, Title, Principal Supervisor, Co-Supervisor
+function buildSlimRows(students){
+  const rows=[['Student Name','Student ID','Proposal Title','Principal Supervisor','Co-Supervisor']];
+  students.forEach(s=>{ rows.push([csvCell(s.name),csvCell(s.studentId),csvCell(s.proposalTitle),csvCell(s.principalSupervisorName),csvCell(s.coSupervisorName)]); });
+  return rows;
+}
+function safeName(str){ return String(str||'export').replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'').toLowerCase()||'export'; }
+
+async function exportByCampus(){
+  const campusId=el('export-campus-select').value;
+  if(!campusId){ toast('Select a campus first','error'); return; }
+  const campus=CAMPUSES.find(c=>c.id===campusId);
+  const snap=await getDocs(query(collection(db,'students'),orderBy('slNo')));
+  const students=snap.docs.map(d=>d.data()).filter(s=>s.campus===campusId);
+  if(!students.length){ toast('No students for this campus','error'); return; }
+  downloadCSV(buildSlimRows(students),`allocations_campus_${safeName(campus?.name)}.csv`);
+  toast(`Exported ${students.length} student(s) for ${campus?.name||'campus'}`,'success');
+}
+
+async function exportBySupervisor(){
+  const supId=el('export-sup-select').value;
+  if(!supId){ toast('Select a supervisor first','error'); return; }
+  const sup=SUPS.find(x=>x.id===supId);
+  const snap=await getDocs(query(collection(db,'students'),orderBy('slNo')));
+  const students=snap.docs.map(d=>d.data()).filter(s=>s.principalSupervisorId===supId);
+  if(!students.length){ toast('No students for this principal supervisor','error'); return; }
+  downloadCSV(buildSlimRows(students),`allocations_supervisor_${safeName(sup?.name)}.csv`);
+  toast(`Exported ${students.length} student(s) for ${sup?.name||'supervisor'}`,'success');
+}
+
+function populateExportDropdowns(){
+  const cSel=el('export-campus-select'), sSel=el('export-sup-select');
+  if(cSel) cSel.innerHTML='<option value="">— Select campus —</option>'+CAMPUSES.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  if(sSel) sSel.innerHTML='<option value="">— Select supervisor —</option>'+SUPS.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+}
+window.populateExportDropdowns=populateExportDropdowns;
+
+</script>
+</body>
+</html>
